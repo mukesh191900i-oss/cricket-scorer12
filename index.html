@@ -2,15 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CricCast Pro - Fast 1-Phone & 2-Phone Live Scorer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CricCast Pro - Touch Fixed Live Scorer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@500;600;700;800&display=swap');
     :root { --bat-primary: #0b3d91; --bat-secondary: #1e62d0; --overlay-scale: 1; --overlay-bottom: 16px; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { font-family: 'Inter', sans-serif; background-color: #070b14; color: #f8fafc; margin: 0; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #f8fafc;
+      margin: 0;
+      touch-action: manipulation;
+    }
+    button, input { touch-action: manipulation; cursor: pointer; }
     .font-broadcast { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.02em; }
     .tv-lower-third {
       background: linear-gradient(180deg, #16223b 0%, #0a101f 58%, #050811 100%);
@@ -18,23 +25,12 @@
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9); position: relative; overflow: hidden;
     }
     .tv-wing-bat { background: linear-gradient(135deg, var(--bat-primary) 0%, var(--bat-secondary) 100%); position: relative; }
-    .tv-wing-bat::after {
-      content: ''; position: absolute; top: 0; right: -12px; width: 24px; height: 100%;
-      background: inherit; transform: skewX(-16deg); z-index: 1; border-right: 2px solid rgba(255,255,255,0.5);
-    }
     .tv-wing-bowl { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-left: 2px solid rgba(255,255,255,0.15); }
     .tv-subticker { background: linear-gradient(90deg, #04070f 0%, #111b33 50%, #04070f 100%); border-top: 1px solid rgba(255,255,255,0.18); }
     .ball-dot {
       width: 22px; height: 22px; border-radius: 9999px; display: inline-flex; align-items: center;
       justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0;
     }
-    @keyframes tvEventSlide {
-      0% { transform: translateY(105%); opacity: 0; }
-      15% { transform: translateY(0%); opacity: 1; }
-      85% { transform: translateY(0%); opacity: 1; }
-      100% { transform: translateY(-105%); opacity: 0; }
-    }
-    .event-banner-active { animation: tvEventSlide 2.6s ease-out forwards; }
     body.overlay-mode { background-color: transparent !important; overflow: hidden; }
     body.overlay-mode.bg-chroma-green { background-color: #00FF00 !important; }
     .overlay-pinned-container {
@@ -43,47 +39,47 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col select-none">
+<body class="min-h-screen flex flex-col">
 
   <!-- TOP HEADER -->
   <header id="appHeader" class="bg-slate-900 border-b border-slate-800 px-3 py-2 sticky top-0 z-40">
     <div class="max-w-4xl mx-auto space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
           <h1 class="font-broadcast text-xl font-extrabold uppercase text-white">CRICCAST <span class="text-amber-400">PRO</span></h1>
-          <span id="connStatus" class="text-[11px] font-bold text-emerald-400">● Live Ready</span>
+          <span id="connStatus" class="text-[11px] font-bold text-emerald-400">● Live</span>
         </div>
         <div class="flex gap-1.5">
-          <button onclick="openSetupModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:scale-95 text-xs font-bold border border-slate-700">⚙️ Teams</button>
-          <button onclick="enterOverlayMode()" class="px-3 py-1.5 rounded-lg bg-emerald-600 active:scale-95 text-xs font-extrabold text-white">📺 PRISM Overlay</button>
+          <button type="button" onclick="openSetupModal()" class="px-3 py-2 rounded-lg bg-slate-800 text-xs font-bold border border-slate-700">⚙️ Teams</button>
+          <button type="button" onclick="enterOverlayMode()" class="px-3 py-2 rounded-lg bg-emerald-600 text-xs font-extrabold text-white">📺 PRISM Overlay</button>
         </div>
       </div>
 
-      <!-- 2-Phone Room Sync Bar -->
-      <div class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Room Sync Bar -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-[11px] font-bold text-slate-400">ROOM:</span>
           <input id="roomCodeInput" type="text" maxlength="10" value="DHANGAD" onchange="changeRoom(this.value)" class="w-24 bg-slate-900 border border-amber-500/60 rounded-lg px-2 py-1 text-xs font-extrabold text-amber-300 uppercase text-center" />
         </div>
-        <button onclick="copyPrismLink()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-extrabold text-white">
-          🔗 Copy 2nd Phone / PRISM Link
+        <button type="button" onclick="copyPrismLink()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-extrabold text-white">
+          🔗 Copy PRISM Link
         </button>
       </div>
     </div>
   </header>
 
-  <!-- OVERLAY FLOATING SETTINGS (Visible in PRISM / Overlay Mode) -->
-  <button id="overlayGearBtn" onclick="document.getElementById('overlayDrawer').classList.toggle('hidden')" class="hidden fixed top-3 right-3 z-50 w-9 h-9 rounded-full bg-black/75 text-white border border-white/30 flex items-center justify-center shadow-lg">⚙️</button>
+  <!-- OVERLAY GEAR BUTTON (PRISM Mode) -->
+  <button type="button" id="overlayGearBtn" onclick="document.getElementById('overlayDrawer').classList.toggle('hidden')" class="hidden fixed top-3 right-3 z-50 w-10 h-10 rounded-full bg-black/80 text-white border border-white/40 flex items-center justify-center shadow-lg">⚙️</button>
   <div id="overlayDrawer" class="hidden fixed top-14 right-3 z-50 w-64 bg-slate-950 border border-slate-700 rounded-2xl p-3 space-y-3 text-xs shadow-2xl">
     <div class="flex justify-between font-bold text-amber-400">
       <span>Overlay Controls</span>
-      <button onclick="document.getElementById('overlayDrawer').classList.add('hidden')">✕</button>
+      <button type="button" onclick="document.getElementById('overlayDrawer').classList.add('hidden')">✕</button>
     </div>
     <div class="text-slate-300">Room: <strong id="overlayRoomLabel" class="text-amber-300">DHANGAD</strong> | <span id="overlaySyncLabel" class="text-emerald-400">Live</span></div>
     <div class="grid grid-cols-2 gap-1.5">
-      <button onclick="document.body.classList.remove('bg-chroma-green')" class="py-1.5 rounded bg-slate-800 font-bold">Transparent</button>
-      <button onclick="document.body.classList.add('bg-chroma-green')" class="py-1.5 rounded bg-[#00FF00] text-black font-extrabold">Green Screen</button>
+      <button type="button" onclick="document.body.classList.remove('bg-chroma-green')" class="py-2 rounded bg-slate-800 font-bold">Transparent</button>
+      <button type="button" onclick="document.body.classList.add('bg-chroma-green')" class="py-2 rounded bg-[#00FF00] text-black font-extrabold">Green Screen</button>
     </div>
     <div>
       <div class="flex justify-between mb-1"><span>Size</span><span id="scaleLbl">100%</span></div>
@@ -93,26 +89,16 @@
       <div class="flex justify-between mb-1"><span>Bottom Position</span><span id="bottomLbl">16px</span></div>
       <input id="bottomSlider" type="range" min="0" max="180" value="16" oninput="updateBottom()" class="w-full" />
     </div>
-    <button onclick="exitOverlayMode()" class="w-full py-2 rounded-lg bg-red-600 font-bold text-white">← Back to Scorer</button>
+    <button type="button" onclick="exitOverlayMode()" class="w-full py-2.5 rounded-lg bg-red-600 font-bold text-white">← Back to Scorer</button>
   </div>
 
-  <!-- LIVE TV BROADCAST SCOREBOARD -->
+  <!-- TV SCOREBOARD -->
   <section id="scoreboardWrapper" class="w-full z-30 px-1.5 pt-2 sm:px-4">
-    <div class="max-w-4xl mx-auto relative">
-
-      <!-- 4 / 6 / WICKET ANIMATION BANNER -->
-      <div id="eventAnimationBanner" class="hidden absolute inset-0 z-30 rounded-xl flex items-center justify-center border-2 border-white shadow-2xl">
-        <div class="text-center px-4">
-          <div id="eventBannerTitle" class="font-broadcast text-4xl sm:text-5xl font-extrabold italic uppercase text-white drop-shadow">FOUR!</div>
-          <div id="eventBannerSub" class="text-xs font-extrabold uppercase tracking-widest text-white/95">BOUNDARY</div>
-        </div>
-      </div>
-
+    <div class="max-w-4xl mx-auto">
       <div class="tv-lower-third rounded-xl">
         <div class="grid grid-cols-12 items-stretch min-h-[78px]">
-          <!-- LEFT: Team & Total Score -->
           <div class="col-span-5 sm:col-span-4 tv-wing-bat px-3 py-2 flex items-center text-white">
-            <div class="z-10">
+            <div>
               <div class="flex items-center gap-1.5">
                 <span id="dispBatTeam" class="font-broadcast font-extrabold text-lg sm:text-xl uppercase">IND</span>
                 <span class="text-[10px] font-bold px-1.5 bg-black/40 rounded text-amber-300">v <span id="dispBowlShort">AUS</span></span>
@@ -124,8 +110,7 @@
             </div>
           </div>
 
-          <!-- CENTER: Batsman 1 & Batsman 2 -->
-          <div class="col-span-7 sm:col-span-4 px-3 py-1.5 flex flex-col justify-center bg-slate-950/95 z-10 border-r border-slate-800">
+          <div class="col-span-7 sm:col-span-4 px-3 py-1.5 flex flex-col justify-center bg-slate-950/95 border-r border-slate-800">
             <div class="flex justify-between text-xs sm:text-sm py-0.5 border-b border-white/10">
               <span class="font-bold text-white uppercase truncate">▶ <span id="dispStrikerName">Rohit</span></span>
               <span class="font-broadcast text-base font-extrabold text-amber-300"><span id="dispStrikerRuns">0</span>(<span id="dispStrikerBalls">0</span>)</span>
@@ -136,7 +121,6 @@
             </div>
           </div>
 
-          <!-- RIGHT: Bowler & Current Over Balls -->
           <div class="col-span-12 sm:col-span-4 tv-wing-bowl px-3 py-1.5 flex sm:flex-col items-center sm:items-stretch justify-between gap-2 border-t sm:border-t-0 border-slate-800">
             <div class="flex justify-between items-center gap-2">
               <span class="text-xs sm:text-sm font-bold text-white uppercase truncate">🔴 <span id="dispBowlerName">Starc</span></span>
@@ -146,7 +130,6 @@
           </div>
         </div>
 
-        <!-- BOTTOM SUB-TICKER -->
         <div class="tv-subticker px-3 py-1 flex flex-wrap justify-between gap-2 text-[11px] font-semibold">
           <div class="flex gap-3 text-slate-200">
             <span>CRR: <strong id="dispCRR" class="text-amber-400">0.00</strong></span>
@@ -159,135 +142,12 @@
   </section>
 
   <!-- SCORER CONTROLS -->
-  <main id="scorerControls" class="flex-1 max-w-4xl w-full mx-auto px-2.5 py-2.5 space-y-2.5 pb-8">
+  <main id="scorerControls" class="flex-1 max-w-4xl w-full mx-auto px-2.5 py-2.5 space-y-2.5 pb-10">
 
-    <!-- FAST PLAYER NAME EDIT BAR (Batsman 1, Batsman 2, Bowler) -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 shadow">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">⚡ Quick Edit Player Names (Live Update)</div>
+    <!-- PLAYER NAMES BOX -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+      <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">⚡ Batsman & Bowler Name (यहाँ नाम लिखें)</div>
       <div class="grid grid-cols-3 gap-2">
         <div>
-          <label class="block text-[10px] font-bold text-amber-400 mb-0.5">▶ Striker (Batsman 1)</label>
-          <input id="quickStriker" type="text" oninput="updateLiveNames()" class="w-full bg-slate-950 border border-amber-500/40 focus:border-amber-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white" placeholder="Batsman 1" />
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold text-slate-300 mb-0.5">Non-Striker (Batsman 2)</label>
-          <input id="quickNonStriker" type="text" oninput="updateLiveNames()" class="w-full bg-slate-950 border border-slate-700 focus:border-slate-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white" placeholder="Batsman 2" />
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold text-cyan-400 mb-0.5">🔴 Bowler Name</label>
-          <input id="quickBowler" type="text" oninput="updateLiveNames()" class="w-full bg-slate-950 border border-cyan-500/40 focus:border-cyan-400 rounded-lg px-2 py-1.5 text-xs font-bold text-white" placeholder="Bowler" />
-        </div>
-      </div>
-    </div>
-
-    <!-- QUICK ACTION BUTTONS -->
-    <div class="grid grid-cols-3 gap-2">
-      <button onclick="swapStrike()" class="py-2.5 rounded-xl bg-slate-800 active:scale-95 border border-slate-700 text-xs font-bold text-white">⇄ Swap Strike</button>
-      <button onclick="newBowlerOver()" class="py-2.5 rounded-xl bg-slate-800 active:scale-95 border border-slate-700 text-xs font-bold text-cyan-300">⚾ New Bowler</button>
-      <button onclick="undoLastBall()" class="py-2.5 rounded-xl bg-amber-950 active:scale-95 border border-amber-700 text-xs font-bold text-amber-300">↩ Undo Ball</button>
-    </div>
-
-    <!-- FAST RUN PAD (0, 1, 2, 3, 4, 6) -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 shadow">
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        <button onclick="recordRun(0)" class="h-14 rounded-xl bg-slate-800 active:scale-95 border border-slate-600 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">0</span>
-          <span class="text-[9px] text-slate-400 uppercase font-bold">Dot</span>
-        </button>
-        <button onclick="recordRun(1)" class="h-14 rounded-xl bg-slate-800 active:scale-95 border border-slate-600 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">1</span>
-          <span class="text-[9px] text-slate-400 uppercase font-bold">Single</span>
-        </button>
-        <button onclick="recordRun(2)" class="h-14 rounded-xl bg-slate-800 active:scale-95 border border-slate-600 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">2</span>
-          <span class="text-[9px] text-slate-400 uppercase font-bold">Double</span>
-        </button>
-        <button onclick="recordRun(3)" class="h-14 rounded-xl bg-slate-800 active:scale-95 border border-slate-600 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">3</span>
-          <span class="text-[9px] text-slate-400 uppercase font-bold">Triple</span>
-        </button>
-        <button onclick="recordRun(4)" class="h-14 rounded-xl bg-blue-700 active:scale-95 border border-blue-400 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">4</span>
-          <span class="text-[9px] text-blue-100 uppercase font-extrabold">FOUR</span>
-        </button>
-        <button onclick="recordRun(6)" class="h-14 rounded-xl bg-amber-600 active:scale-95 border border-amber-300 flex flex-col items-center justify-center">
-          <span class="font-broadcast text-2xl font-extrabold leading-none">6</span>
-          <span class="text-[9px] text-amber-100 uppercase font-extrabold">SIX!</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- EXTRAS & WICKET PAD -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow">
-      <button onclick="recordExtra('WD')" class="py-3 rounded-xl bg-orange-950 active:scale-95 border border-orange-600 font-broadcast text-lg font-extrabold text-orange-300">WIDE (+1)</button>
-      <button onclick="recordExtra('NB')" class="py-3 rounded-xl bg-purple-950 active:scale-95 border border-purple-600 font-broadcast text-lg font-extrabold text-purple-300">NO BALL (+1)</button>
-      <button onclick="recordExtra('BYE')" class="py-3 rounded-xl bg-teal-950 active:scale-95 border border-teal-600 font-broadcast text-lg font-extrabold text-teal-300">BYE (+1)</button>
-      <button onclick="openWicketModal()" class="py-3 rounded-xl bg-red-700 active:scale-95 border border-red-400 font-broadcast text-lg font-extrabold text-white">WICKET (OUT)</button>
-    </div>
-
-    <!-- INNINGS & RESET -->
-    <div class="grid grid-cols-2 gap-2">
-      <button onclick="endInnings()" class="py-2.5 rounded-xl bg-slate-800 active:scale-95 border border-slate-700 text-xs font-bold text-amber-300">🔄 End 1st Innings</button>
-      <button onclick="resetMatch()" class="py-2.5 rounded-xl bg-slate-800 active:scale-95 border border-slate-700 text-xs font-bold text-red-400">🗑️ Reset Match</button>
-    </div>
-  </main>
-
-  <!-- TEAM & MATCH SETUP MODAL -->
-  <div id="setupModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 space-y-3">
-      <div class="flex justify-between font-bold text-amber-400"><span>Team & Match Settings</span><button onclick="closeModal('setupModal')">✕</button></div>
-      <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="text-[10px] text-slate-400 font-bold uppercase">Batting Team</label>
-          <input id="inpBatTeam" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs font-bold uppercase" placeholder="IND" />
-        </div>
-        <div>
-          <label class="text-[10px] text-slate-400 font-bold uppercase">Bowling Team</label>
-          <input id="inpBowlTeam" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs font-bold uppercase" placeholder="AUS" />
-        </div>
-        <div>
-          <label class="text-[10px] text-slate-400 font-bold uppercase">Total Overs</label>
-          <input id="inpMaxOvers" type="number" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs font-bold" placeholder="20" />
-        </div>
-        <div>
-          <label class="text-[10px] text-slate-400 font-bold uppercase">Target (0 = 1st Inn)</label>
-          <input id="inpTarget" type="number" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs font-bold" placeholder="0" />
-        </div>
-      </div>
-      <div>
-        <label class="text-[10px] text-slate-400 font-bold uppercase">Live Tournament Ticker</label>
-        <input id="inpTicker" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs font-bold uppercase" placeholder="DHANGAD COSCO CUP • LIVE" />
-      </div>
-      <button onclick="saveSetup()" class="w-full py-2.5 rounded-xl bg-amber-600 font-extrabold text-xs text-white">Save Settings</button>
-    </div>
-  </div>
-
-  <!-- WICKET MODAL -->
-  <div id="wicketModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
-    <div class="bg-slate-900 border border-red-700 rounded-2xl max-w-sm w-full p-4 space-y-3">
-      <div class="flex justify-between font-bold text-red-400"><span>Wicket! New Batsman Name:</span><button onclick="closeModal('wicketModal')">✕</button></div>
-      <input id="inpNewBatsman" class="w-full bg-slate-950 border border-slate-700 rounded p-2.5 text-sm font-bold text-white" placeholder="Enter New Batsman Name" />
-      <button onclick="confirmWicket()" class="w-full py-2.5 rounded-xl bg-red-600 font-extrabold text-xs text-white">Confirm Out</button>
-    </div>
-  </div>
-
-  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white border border-amber-400 px-4 py-2 rounded-full text-xs font-bold shadow-xl"></div>
-
-  <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const isOverlay = urlParams.get('mode') === 'overlay';
-    let roomCode = (urlParams.get('room') || 'DHANGAD').toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-    let state = JSON.parse(localStorage.getItem('criccast_v3_' + roomCode)) || {
-      batTeam: 'IND', bowlTeam: 'AUS', maxOvers: 20, target: 0,
-      tickerText: 'DHANGAD COSCO CUP • LIVE ON MUKESHKUMAR19K',
-      runs: 0, wickets: 0, legalBalls: 0,
-      striker: { name: 'Rohit', runs: 0, balls: 0 },
-      nonStriker: { name: 'Virat', runs: 0, balls: 0 },
-      bowler: { name: 'Starc', balls: 0, runs: 0, wickets: 0 },
-      thisOver: [],
-      lastEvent: null
-    };
-
-    let historyStack = [];
-    let p
+          <label class="block text-[10px] font-bold text-amber-400 mb-0.5">▶ Batsman 1</label
+                                                                                        
